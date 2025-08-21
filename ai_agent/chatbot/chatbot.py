@@ -5,43 +5,73 @@ from langchain.schema.output_parser import StrOutputParser
 from langchain.prompts import ChatPromptTemplate
 from langchain.output_parsers import PydanticOutputParser
 from langchain.schema.runnable import RunnableParallel
-from vectordb.db_init import search_general, search_user_data
+from vectordb.db_init import search_general, search_journal_data, add_chat_message, get_chat_context
 
-from chatbot_ai_prompts import system_chatbot_grader, user_chatbot_template, user_grader_template, system_chatbot_template, system_chatbot_grader1
+from chatbot_ai_prompts import system_chatbot_grader, user_chatbot_template, user_grader_template, system_chatbot_template, system_chatbot_return_prompt
 
 
 load_dotenv()
 
 model = ChatOpenAI(model="gpt-4o-mini")
 
-db = ...    # what database to use
+# ------------------------------------------
+
+# chatbot prompt assembler
+
+# TODO: how to use in API or stream
+# possibility add to buffer (previous chats)
+conversation_buffer = []
+def add_to_buffer(user, role, content, max_len=6):
+    turn = 1
+    if len(conversation_buffer) != 0:
+        turn = conversation_buffer[-1]['turn']
+    conversation_buffer.append({"role": role, "content": content, "turn": turn})
+    if len(conversation_buffer) > max_len:
+        chat_to_add = conversation_buffer.pop(0)
+        add_chat_message(user, chat_to_add["role"], chat_to_add["content"], chat_to_add["turn"])
+
+def get_convo_from_buffer():
+    return "\n".join(f"{doc['role']}: {doc['content']}" for doc in conversation_buffer)
 
 
+# -------------------------------------------------------------------------
 
-# def get_relevant_data(query):
-#     # TODO: update based on db to use for embedding
-#     embedding_retriever = db.as_retriever(
-#         search_type="similarity_score_threshold",
-#         search_kwargs={"k": 10, "score_threshold": 0.9}
-#     )
+# get user input
+query = ...
 
-#     return embedding_retriever.invoke(query)
+#TODO
+user = ...
+
+# get relevant data (journal, chat, general info)
+journal = search_journal_data(query, user)
+chat = get_chat_context(query, user)
+knowledge = search_general(query)
+
+## Chatbot
+# assemble input (current question, retrieved data)
+chat_prompt = ChatPromptTemplate.from_messages(
+    [
+        ("system", system_chatbot_template),
+        ("sytem", f"last 6 interaction are:\n{get_convo_from_buffer()}")
+        ("user", user_chatbot_template)
+    ]
+)
+# send to model
+chatbot_branch_chain = chat_prompt | model | StrOutputParser()
 
 
-# scorer chain
-    # get relevant data (prev score, data from journal&chat)
-    # assemble input (prev score, journal entries, chat history, current user input)
-    # send to model (output json {new_score, reason})
-    # update db (credit score)
+## credit scorer
+# assemble input (prev score, journal entries, chat history, current user input)
+# TODO: get prevous_score
+prev_score = ...
 
 scorer_prompt = ChatPromptTemplate.from_messages(
     [
-        ("system", f"{system_chatbot_grader} {system_chatbot_grader1}"),
+        ("system", f"{system_chatbot_grader} {system_chatbot_return_prompt}"),
         ("user", user_grader_template)
     ]
 )
-
-# Define schema
+# send to model (output json {new_score, reason})
 class CreditScoreResult(BaseModel):
     new_score: int = Field(description="Updated credit score between 0 and 100")
     reason: str = Field(description="Reason for the scoring update")
@@ -51,55 +81,14 @@ parser = PydanticOutputParser(pydantic_object=CreditScoreResult)
 
 scorer_branch_chain = scorer_prompt | model.with_structured_output(CreditScoreResult)
 
-# chatbot chain
-    # get relevant data (user data & documents)
-    # assemble input (current question, retrieved data)
-    # send to model
-    # update db (chat)
-    # return answer
-
-chat_prompt = ChatPromptTemplate.from_messages(
-    [
-        ("system", system_chatbot_template),
-        ("user", user_chatbot_template)
-    ]
-)
-
-chatbot_branch_chain = chat_prompt | model | StrOutputParser()
-
-# main
-# TODO: put in a loop
-
-# get user input
-query = ...
-
-# get relevant embeddings from db
-journal = search_user_data(query, "journal", user)
-chat = search_user_data(query, "chat", user)
-knowledge = search_general(query)
-
-## SPLIT
-    # Input to ESG Scoring Model
-
-    # Update ESG Score
+# update db (credit score)
 
 
-    # Input to chatbot model
-
-
-    # store chat convo in db
-
+# merge
 combined_chain = RunnableParallel(
     chatbot=chatbot_branch_chain,
     scorer=scorer_branch_chain
 )
-
-# TODO
-# database
-# how to get chat and journal data
-# how to get docs data
-# create the user input
-# how to update db (chat, credit score)
 
 result = combined_chain.invoke({
     "prev_score": 500,
@@ -110,6 +99,19 @@ result = combined_chain.invoke({
     "knowledge": knowledge,
 })
 
-print("AI Response:", result["chatbot"])
-print()
-print("Score:", result["scorer"].new_score, "-", result["scorer"].reason)
+# Chatbot
+# send AI response
+ai_response = result["chatbot"]
+# store in buffer & store in backend db
+    # TODO: if convo stopped add all messages in buffer to db 
+add_to_buffer(user, "user", query)
+add_to_buffer(user, "AI", ai_response)  # TODO: fix "AI" (kung ano tama)
+
+# store in backend db
+    # TODO
+
+# Credit Scorer
+# send new score/update db (score, reason)
+    # TODO: check if tama
+new_credit_score = result["scorer"]["new_score"]
+reason = result["scorer"]["reason"]

@@ -32,13 +32,33 @@ def add_user_data(query, type, user):
     metadatas=[{"user_id": user, "type": type}]
   )
 
-def search_user_data(query, type, user):
+def search_journal_data(query, user):
   result = user_vectorstore.similarity_search(
     query,
     k=4,
-    filter={"user_id": user, "type": type}
+    filter={"user_id": user, "type": "journal"}
   )
   return "\n".join(doc.page_content for doc in result)
+
+def add_chat_message(user, role, content, turn):
+  user_vectorstore.add_texts(
+    texts=[content],
+    metadatas=[{
+      "user_id": user,
+      "type": "chat",
+      "role": role,
+      "turn": turn
+    }]
+  )
+
+def get_chat_context(query, user):
+  result = user_vectorstore.similarity_search(
+    query,
+    k=6,
+    filter={"user_id": user, "type": "chat"}
+  )
+  result = sorted(result, key=lambda x: x.metadata.get("turn", 0))
+  return "\n".join(f"{doc.metadata.get("role")}: {doc.page_content}" for doc in result)
 
 # to add to general knowledge 
 # general_vectorstore.add_documents()

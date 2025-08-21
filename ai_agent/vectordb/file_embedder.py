@@ -30,11 +30,3 @@ text_splitter = RecursiveCharacterTextSplitter(
 split_docs = text_splitter.split_documents(documents)
 
 vectorstore.add_documents(split_docs)
-
-
-# TO QUERY
-# query = "What is this document about?"
-# results = vectorstore.similarity_search(query, k=3)
-
-# for res in results:
-#     print(res.page_content[:200])
