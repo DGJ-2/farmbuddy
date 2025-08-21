@@ -5,6 +5,7 @@ from langchain.schema.output_parser import StrOutputParser
 from langchain.prompts import ChatPromptTemplate
 from langchain.output_parsers import PydanticOutputParser
 from langchain.schema.runnable import RunnableParallel
+from vectordb.db_init import search_general, search_user_data
 
 from chatbot_ai_prompts import system_chatbot_grader, user_chatbot_template, user_grader_template, system_chatbot_template, system_chatbot_grader1
 
@@ -73,7 +74,9 @@ chatbot_branch_chain = chat_prompt | model | StrOutputParser()
 query = ...
 
 # get relevant embeddings from db
-# relevant_data = get_relevant_data(query)
+journal = search_user_data(query, "journal", user)
+chat = search_user_data(query, "chat", user)
+knowledge = search_general(query)
 
 ## SPLIT
     # Input to ESG Scoring Model
@@ -100,11 +103,11 @@ combined_chain = RunnableParallel(
 
 result = combined_chain.invoke({
     "prev_score": 500,
-    "journal": "Planted banana seedlings",
-    "chat": "How to maintain banana seedlings",
-    "user_input": "How much time until I see fruits in the tree?",
+    "journal": journal,
+    "chat": chat,
+    "user_input": query,
     "profile": "Farmer is currently planting banana",
-    "knowledge": "",
+    "knowledge": knowledge,
 })
 
 print("AI Response:", result["chatbot"])
