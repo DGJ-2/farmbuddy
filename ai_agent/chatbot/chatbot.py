@@ -11,7 +11,7 @@ from chatbot_ai_prompts import system_chatbot_grader, user_chatbot_template, use
 
 load_dotenv()
 
-model = ChatOpenAI(model="gpt-4o")
+model = ChatOpenAI(model="gpt-4o-mini")
 
 db = ...    # what database to use
 
