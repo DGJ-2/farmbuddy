@@ -5,9 +5,9 @@ from langchain.schema.output_parser import StrOutputParser
 from langchain.prompts import ChatPromptTemplate
 from langchain.output_parsers import PydanticOutputParser
 from langchain.schema.runnable import RunnableParallel
-from vectordb.db_init import search_general, search_journal_data, add_chat_message, get_chat_context, get_last_n_interactions
+from ..vectordb.db_init import (search_general, search_journal_data, add_chat_message, get_chat_context, get_last_n_interactions)
 
-from chatbot_ai_prompts import system_chatbot_grader, user_chatbot_template, user_grader_template, system_chatbot_template, system_chatbot_return_prompt
+from ai_agent.chatbot.chatbot_ai_prompts import (system_chatbot_grader, user_chatbot_template, user_grader_template, system_chatbot_template, system_chatbot_return_prompt)
 
 
 load_dotenv(find_dotenv())
@@ -44,6 +44,14 @@ def run_chatbot(query, user, prev_score):
     chat = get_chat_context(query, user)
     knowledge = search_general(query)
     prev_chat, curr_turn = get_last_n_interactions(6, user)
+
+    print("journal", journal)
+    print("chat", chat)
+    print("knowledge", knowledge)
+    print("prev_chat", prev_chat)
+
+    print("-----------------------------------------")
+
     # send to model
 
     ## Chatbot
@@ -83,8 +91,8 @@ def run_chatbot(query, user, prev_score):
     # Credit Scorer
     # send new score/update db (score, reason)
         # TODO: check if tama
-    new_credit_score = result["scorer"]["new_score"]
-    reason = result["scorer"]["reason"]
+    new_credit_score = result["scorer"].new_score
+    reason = result["scorer"].reason
 
     ret_val = {
         "response": ai_response,
@@ -93,3 +101,6 @@ def run_chatbot(query, user, prev_score):
     }
 
     return ret_val
+
+
+print(run_chatbot("How about planting bananas?", "justin", 500))

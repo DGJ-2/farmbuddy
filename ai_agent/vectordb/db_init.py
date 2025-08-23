@@ -1,5 +1,5 @@
 import chromadb
-from langchain_community.vectorstores import Chroma
+from langchain_chroma import Chroma
 from langchain_openai import OpenAIEmbeddings
 from dotenv import load_dotenv, find_dotenv
 import os
@@ -44,7 +44,12 @@ def search_journal_data(query: str, user: str) -> str:
   result = user_vectorstore.similarity_search(
     query,
     k=4,
-    filter={"user_id": user, "type": "journal"}
+    filter={
+      "$and": [
+        {"user_id": {"$eq": user}},
+        {"type": {"$eq": "journal"}},
+      ]
+    }
   )
   return "\n".join(doc.page_content for doc in result)
 
@@ -63,7 +68,12 @@ def get_chat_context(query: str, user: str) -> str:
   result = user_vectorstore.similarity_search(
     query,
     k=6,
-    filter={"user_id": user, "type": "chat"}
+    filter={
+      "$and": [
+        {"user_id": {"$eq": user}},
+        {"type": {"$eq": "chat"}},
+      ]
+    }
   )
   result = sorted(result, key=lambda x: x.metadata.get("turn", 0))
   return "\n".join(f"{doc.metadata.get('role')}: {doc.page_content}" for doc in result)
@@ -72,7 +82,12 @@ def get_last_n_interactions(n: int, user: str):
   collection = user_vectorstore._collection
 
   data = collection.get(
-    where={"user_id": user, "type": "chat"},
+    where={
+      "$and": [
+        {"user_id": {"$eq": user}},
+        {"type": {"$eq": "chat"}},
+      ]
+    },
     include=["documents", "metadatas"]
   )
 

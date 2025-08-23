@@ -1,10 +1,9 @@
-import os
 from langchain_community.document_loaders import TextLoader, PyPDFLoader
-from dotenv import load_dotenv
+from dotenv import load_dotenv, find_dotenv
 from langchain.text_splitter import RecursiveCharacterTextSplitter
-from db_init import vectorstore
+from ai_agent.vectordb.db_init import general_vectorstore
 
-load_dotenv()
+load_dotenv(find_dotenv())
 
 
 # TODO: fix end point for adding new docus etc
@@ -20,8 +19,6 @@ else:
 
 documents = loader.load()
 
-
-
 text_splitter = RecursiveCharacterTextSplitter(
     chunk_size = 1000,
     chunk_overlap = 200,
@@ -29,4 +26,4 @@ text_splitter = RecursiveCharacterTextSplitter(
 
 split_docs = text_splitter.split_documents(documents)
 
-vectorstore.add_documents(split_docs)
+general_vectorstore.add_documents(split_docs)
