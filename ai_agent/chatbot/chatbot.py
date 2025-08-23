@@ -1,69 +1,23 @@
-from dotenv import load_dotenv
+from dotenv import load_dotenv, find_dotenv
 from pydantic import BaseModel, Field
 from langchain_openai import ChatOpenAI
 from langchain.schema.output_parser import StrOutputParser
 from langchain.prompts import ChatPromptTemplate
 from langchain.output_parsers import PydanticOutputParser
 from langchain.schema.runnable import RunnableParallel
-from vectordb.db_init import search_general, search_journal_data, add_chat_message, get_chat_context
+from vectordb.db_init import search_general, search_journal_data, add_chat_message, get_chat_context, get_last_n_interactions
 
 from chatbot_ai_prompts import system_chatbot_grader, user_chatbot_template, user_grader_template, system_chatbot_template, system_chatbot_return_prompt
 
 
-load_dotenv()
+load_dotenv(find_dotenv())
 
 model = ChatOpenAI(model="gpt-4o-mini")
 
-# ------------------------------------------
-
-# chatbot prompt assembler
-
-# TODO: how to use in API or stream
-# possibility add to buffer (previous chats)
-conversation_buffer = []
-def add_to_buffer(user, role, content, max_len=6):
-    turn = 1
-    if len(conversation_buffer) != 0:
-        turn = conversation_buffer[-1]['turn']
-    conversation_buffer.append({"role": role, "content": content, "turn": turn})
-    if len(conversation_buffer) > max_len:
-        chat_to_add = conversation_buffer.pop(0)
-        add_chat_message(user, chat_to_add["role"], chat_to_add["content"], chat_to_add["turn"])
-
-def get_convo_from_buffer():
-    return "\n".join(f"{doc['role']}: {doc['content']}" for doc in conversation_buffer)
-
-
 # -------------------------------------------------------------------------
-
-# get user input
-query = ...
-
-#TODO
-user = ...
-
-# get relevant data (journal, chat, general info)
-journal = search_journal_data(query, user)
-chat = get_chat_context(query, user)
-knowledge = search_general(query)
-
-## Chatbot
-# assemble input (current question, retrieved data)
-chat_prompt = ChatPromptTemplate.from_messages(
-    [
-        ("system", system_chatbot_template),
-        ("sytem", f"last 6 interaction are:\n{get_convo_from_buffer()}")
-        ("user", user_chatbot_template)
-    ]
-)
-# send to model
-chatbot_branch_chain = chat_prompt | model | StrOutputParser()
-
 
 ## credit scorer
 # assemble input (prev score, journal entries, chat history, current user input)
-# TODO: get prevous_score
-prev_score = ...
 
 scorer_prompt = ChatPromptTemplate.from_messages(
     [
@@ -84,34 +38,58 @@ scorer_branch_chain = scorer_prompt | model.with_structured_output(CreditScoreRe
 # update db (credit score)
 
 
-# merge
-combined_chain = RunnableParallel(
-    chatbot=chatbot_branch_chain,
-    scorer=scorer_branch_chain
-)
+def run_chatbot(query, user, prev_score):
+    # get relevant data (journal, chat, general info)
+    journal = search_journal_data(query, user)
+    chat = get_chat_context(query, user)
+    knowledge = search_general(query)
+    prev_chat, curr_turn = get_last_n_interactions(6, user)
+    # send to model
 
-result = combined_chain.invoke({
-    "prev_score": 500,
-    "journal": journal,
-    "chat": chat,
-    "user_input": query,
-    "profile": "Farmer is currently planting banana",
-    "knowledge": knowledge,
-})
+    ## Chatbot
+    # assemble input (current question, retrieved data)
+    chat_prompt = ChatPromptTemplate.from_messages(
+        [
+            ("system", system_chatbot_template),
+            ("system", f"last 6 interaction are:\n{prev_chat}"),
+            ("user", user_chatbot_template)
+        ]
+    )
 
-# Chatbot
-# send AI response
-ai_response = result["chatbot"]
-# store in buffer & store in backend db
-    # TODO: if convo stopped add all messages in buffer to db 
-add_to_buffer(user, "user", query)
-add_to_buffer(user, "AI", ai_response)  # TODO: fix "AI" (kung ano tama)
+    chatbot_branch_chain = chat_prompt | model | StrOutputParser()
 
-# store in backend db
-    # TODO
+    # merge
+    combined_chain = RunnableParallel(
+        chatbot=chatbot_branch_chain,
+        scorer=scorer_branch_chain
+    )
 
-# Credit Scorer
-# send new score/update db (score, reason)
-    # TODO: check if tama
-new_credit_score = result["scorer"]["new_score"]
-reason = result["scorer"]["reason"]
+    result = combined_chain.invoke({
+        "prev_score": prev_score,
+        "journal": journal,
+        "chat": chat,
+        "user_input": query,
+        "knowledge": knowledge,
+    })
+
+    # Chatbot
+    # send AI response
+    ai_response = result["chatbot"]
+
+    # store in vector db
+    add_chat_message(user, "user", query, curr_turn+1)
+    add_chat_message(user, "AI", ai_response, curr_turn+2)
+
+    # Credit Scorer
+    # send new score/update db (score, reason)
+        # TODO: check if tama
+    new_credit_score = result["scorer"]["new_score"]
+    reason = result["scorer"]["reason"]
+
+    ret_val = {
+        "response": ai_response,
+        "new_credit_score": new_credit_score,
+        "reason": reason
+    }
+
+    return ret_val

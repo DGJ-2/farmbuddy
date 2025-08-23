@@ -1,11 +1,19 @@
 import chromadb
 from langchain_community.vectorstores import Chroma
 from langchain_openai import OpenAIEmbeddings
+from dotenv import load_dotenv, find_dotenv
+import os
+
+load_dotenv(find_dotenv())
+
+CHROMA_API_KEY = os.getenv("CHROMA_API_KEY")
+CHROMA_TENANT = os.getenv("CHROMA_TENANT")
+CHROMA_DATABASE = os.getenv("CHROMA_DATABASE")
 
 client = chromadb.CloudClient(
-  api_key='ck-337hiNFHdXLAPv8adctLRcnxvx2BWhum1VYHZUKSt3Fp',
-  tenant='d89eb80f-89db-44c7-8cd0-a35cab9f0448',
-  database='farmbuddy'
+  api_key=CHROMA_API_KEY,
+  tenant=CHROMA_TENANT,
+  database=CHROMA_DATABASE
 )
 
 embeddings = OpenAIEmbeddings()
@@ -22,17 +30,17 @@ user_vectorstore = Chroma(
     embedding_function=embeddings,
 )
 
-def search_general(query):
+def search_general(query: str):
   result = general_vectorstore.similarity_search(query, k=4)
   return "\n".join(doc.page_content for doc in result)
 
-def add_user_data(query, type, user):
+def add_user_data(query: str, type: str, user: str) -> None:
   user_vectorstore.add_texts(
     texts=[query],
     metadatas=[{"user_id": user, "type": type}]
   )
 
-def search_journal_data(query, user):
+def search_journal_data(query: str, user: str) -> str:
   result = user_vectorstore.similarity_search(
     query,
     k=4,
@@ -40,7 +48,7 @@ def search_journal_data(query, user):
   )
   return "\n".join(doc.page_content for doc in result)
 
-def add_chat_message(user, role, content, turn):
+def add_chat_message(user: str, role: str, content: str, turn: int) -> None:
   user_vectorstore.add_texts(
     texts=[content],
     metadatas=[{
@@ -51,30 +59,36 @@ def add_chat_message(user, role, content, turn):
     }]
   )
 
-def get_chat_context(query, user):
+def get_chat_context(query: str, user: str) -> str:
   result = user_vectorstore.similarity_search(
     query,
     k=6,
     filter={"user_id": user, "type": "chat"}
   )
   result = sorted(result, key=lambda x: x.metadata.get("turn", 0))
-  return "\n".join(f"{doc.metadata.get("role")}: {doc.page_content}" for doc in result)
+  return "\n".join(f"{doc.metadata.get('role')}: {doc.page_content}" for doc in result)
 
-# to add to general knowledge 
-# general_vectorstore.add_documents()
+def get_last_n_interactions(n: int, user: str):
+  collection = user_vectorstore._collection
 
-# to add to user_data
-# user_vectorstore.add_texts(
-#     texts=[list of strings],
-#     metadatas=[{"user_id": user_id, "type": "journal" | "chat"}]
-# )
+  data = collection.get(
+    where={"user_id": user, "type": "chat"},
+    include=["documents", "metadatas"]
+  )
 
-# to search general
-# general_vectorstore.similarity_search(query, k=4)
+  docs = list(zip(data["documents"], data["metadatas"]))
+    
+  docs = sorted(docs, key=lambda x: x[1].get("turn", 0))
 
-# to search user_data
-# user_vectorstore.similarity_search(
-#   query,
-#   k=4,
-#   filter={"user_id": user_id, "type": "chat" | "journal"}
-# )
+  last_n = docs[-n:]
+
+  convo = [
+      f"{meta['role']}: {doc}"
+      for doc, meta in last_n
+      if meta.get("role") in ("user", "ai")
+  ]
+  
+  # get turn from metadata of last doc
+  last_turn = last_n[-1][1].get("turn", 0) if last_n else 0
+  
+  return "\n".join(convo), last_turn
