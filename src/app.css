@@ -1,3 +1,39 @@
 @import 'tailwindcss';
 @plugin '@tailwindcss/forms';
 @plugin '@tailwindcss/typography';
+
+html, body {
+  font-family: 'Inter', sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  color: #2E2E2E;
+}
+
+h1 {
+  font-family: 'Poppins', sans-serif;
+  font-weight: bold;
+  font-size: 32px;
+}
+
+h2 {
+  font-family: 'Nunito', sans-serif;
+  font-weight: bold;
+  font-size: 28px;
+}
+
+h3 {
+  font-family: 'Nunito', sans-serif;
+  font-weight: medium;
+  font-size: 24px;
+}
+
+h4 {
+  font-family: 'Inter', sans-serif;
+  font-weight: medium;
+  font-size: 14px;
+}
+
+caption {
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+}
