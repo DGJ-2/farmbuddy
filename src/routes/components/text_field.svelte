@@ -1,11 +1,13 @@
 <script>
     export let placeholder = "";
+    export let color = "#F0EFEA";
+    export let className = "";
 </script>
 
 <input
   type="email"
   placeholder={placeholder}
-  class="text-input"
+  class="text-input bg-[{color}] {className}"
 />
 
 <style>
@@ -14,7 +16,6 @@
     padding: 12px 16px;
     border: none;
     border-radius: 12px;
-    background-color: #F0EFEA;
     font-size: 1rem;
   }
 
@@ -24,6 +25,6 @@
 
   .text-input:focus {
     outline: none;
-    box-shadow: 0 0 0 2px #3b82f6;
+    box-shadow: 0 0 0 2px #D5B527;
   }
 </style>
