@@ -1,0 +1,56 @@
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  password      String   // hashed password
+  role          Role     @default(FARMER) // FARMER, ADMIN, SERVICE_PROVIDER
+
+  // Farmer-specific attributes
+  firstName     String?
+  lastName      String?
+  phoneNumber   String?   @unique
+  address       String?   // could normalize to Region/Province/Barangay later
+  birthDate     DateTime?
+
+  // System attributes
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  journals      Journal[]
+  creditScores  CreditScore[]
+}
+
+
+enum Role {
+  FARMER
+  ADMIN
+}
+
+model Journal {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  content   String   // farmer's diary entry
+  createdAt DateTime @default(now())
+}
+
+model CreditScore {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  score     Int
+  reason    String?
+  createdAt DateTime @default(now())
+}
+
