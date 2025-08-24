@@ -1,6 +1,5 @@
 <!-- src/lib/Hello.svelte -->
 <script lang="ts">
-    import Logo from "$lib/assets/Logo.svelte";
     import Container from "../components/container.svelte";
     import TextField from "../components/text_field.svelte";
     import Button from "../components/button.svelte";
@@ -10,7 +9,7 @@
     class="flex flex-col items-center justify-center gap-10 bg-[#FAF9F6] min-h-screen"
 >
     <div class="flex">
-        <Logo />
+        <img src="/logo.svg" alt="Logo" class="mx-4 h-10 w-auto" />
         <h1>FarmBuddy</h1>
     </div>
 
@@ -32,10 +31,10 @@
 
             <Button buttonName="Login" route="/chatbot"></Button>
 
-            <h4 class="flex items-end text-[#6E6E6E]">
+            <!-- <h4 class="flex items-end text-[#6E6E6E]">
                 Dont have an account?
                 <a class="text-[#D5B527]" href="/signup">&nbsp;Sign up</a>
-            </h4>
+            </h4> -->
         </div>
     </Container>
 </div>

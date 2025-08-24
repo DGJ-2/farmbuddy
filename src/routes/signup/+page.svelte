@@ -1,16 +1,15 @@
 <!-- src/lib/Hello.svelte -->
 <script lang="ts">
-    import Logo from "$lib/assets/Logo.svelte";
     import Container from "../components/container.svelte";
     import TextField from "../components/text_field.svelte";
     import Button from "../components/button.svelte";
 </script>
 
 <div
-    class="flex flex-col items-center justify-center gap-10 bg-[#FAF9F6] min-h-screen"
+    class="flex flex-col items-center justify-center gap-10 min-h-screen"
 >
     <div class="flex">
-        <Logo />
+        <img src="/logo.svg" alt="Logo" class="mx-2 h-10 w-auto" />
         <h1>FarmBuddy</h1>
     </div>
 

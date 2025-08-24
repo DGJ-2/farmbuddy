@@ -3,12 +3,13 @@
   export let className = "";
   export let color = "#F0EFEA";
   export let width = "w-4/5";
+  export let type = "text";
   
   export let value: string = "";
 </script>
 
 <input
-  type="text"
+  type={type}
   bind:value
   {placeholder}
   class="text-input bg-[{color}] {className} {width}"
