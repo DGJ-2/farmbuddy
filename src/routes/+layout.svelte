@@ -27,14 +27,15 @@
 <div class="flex h-screen">
 	{#if !noSidebarRoutes.includes($page.url.pathname)}
 		<aside
-			class="flex flex-col w-72 bg-white p-4 shadow-[0px_0px_8px_rgba(0,0,0,0.3)] relative z-1"
+			class="flex flex-col w-72 bg-white p-4 shadow-[0px_0px_8px_rgba(0,0,0,0.2)] relative z-1"
 		>
 			<!-- Username -->
 			<div class="flex items-center justify-start gap-5 mt-4 mb-6 mx-3">
-				<div class="w-10 h-10 bg-gray-400 rounded-full"></div>
+				<div class="flex-shrink-0 w-10 h-10 bg-gray-400 rounded-full"></div>
 
-				<h2>
-					{username ?? "Jordan Pogi"}
+				<h2 class="truncate">
+					<!-- last name dapat naka P. -->
+					{username ?? "Jordan Pogi"} 
 				</h2>
 			</div>
 
