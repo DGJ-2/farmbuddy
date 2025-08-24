@@ -6,6 +6,7 @@ from langchain.prompts import ChatPromptTemplate
 from langchain.output_parsers import PydanticOutputParser
 
 from ai_agent.chatbot.chatbot_ai_prompts import (system_chatbot_grader, user_chatbot_template, user_grader_template, system_chatbot_template, system_chatbot_return_prompt)
+from ai_agent.vectordb.db_init import add_chat_message
 
 
 load_dotenv(find_dotenv())
@@ -45,9 +46,20 @@ chatbot_branch_chain = chat_prompt | model | StrOutputParser()
 async def stream_chat_and_score(inputs: dict):
     if "prev_chat" not in inputs:
         raise ValueError("Missing prev_chat in inputs")
+    
+    user = inputs.get("user")
+    query = inputs.get("query")
+    curr_turn = inputs.get("curr_turn", 0)
+
+    add_chat_message(user, "user", query, curr_turn+1)
+
+    ai_response = ""
 
     async for token in chatbot_branch_chain.astream(inputs):
+        ai_response += token
         yield {"type": "chat_token", "data": token}
+
+    add_chat_message(user, "AI", ai_response, curr_turn+2)
 
     result = await scorer_branch_chain.ainvoke(inputs)
     yield {"type": "score", "data": dict(result)}
