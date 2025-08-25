@@ -100,4 +100,8 @@ async def journal_stream_chat_and_score(query_inputs: dict):
     affirmation = result["final_response"].affirmation
     yield {"type": "chat_token", "data": affirmation}
 
-    print(f"Result {result["final_response"]}")
+    print(f"Environmental Score: {result["final_response"].environmental_score}")
+    print(f"Social Score: {result["final_response"].social_score}")
+    print(f"Governance Score: {result["final_response"].governance_score}")
+    print(f"Profitability Score: {result["final_response"].profitability_score}")
+    print(f"Reasoning: {result["final_response"].reasoning}")
