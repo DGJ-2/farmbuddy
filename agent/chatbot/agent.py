@@ -1,33 +1,44 @@
+
 import json
 
-from dotenv import load_dotenv
+from dotenv import load_dotenv, find_dotenv
 
 from langchain_openai import ChatOpenAI
-from langchain_core.messages import SystemMessage, HumanMessage, ToolMessage
+from langchain_core.messages import ToolMessage, SystemMessage, HumanMessage
+from langchain.schema.output_parser import StrOutputParser
+from langchain.prompts import ChatPromptTemplate
 
 from langgraph.graph import StateGraph, END
 from langgraph.prebuilt import ToolNode
 from langgraph.checkpoint.memory import MemorySaver
 
-from fastapi.responses import StreamingResponse
+from agent.chatbot.src.templates import *
+from agent.chatbot.src.tools import TOOLS
+from agent.chatbot.src.classes import AgentResponse, AgentState, AgentInput, AgentOutput
+from agent.vectordb.db_init import add_chat_message
 
-from ai_agent.journal.src.templates import RESEARCH_PROMPT
-from ai_agent.journal.src.tools import TOOLS
-from ai_agent.journal.src.classes import AgentResponse, AgentState, AgentInput, AgentOutput
+load_dotenv(find_dotenv())
 
-from ai_agent.vectordb.db_init import add_user_data
-
-load_dotenv()
-
-# Memory
-memory = MemorySaver()
-
-# Initialize LLM
-llm = ChatOpenAI(model="gpt-4o-mini")
+# LLM SETUP
+llm = ChatOpenAI(model="gpt-4o-mini", streaming=True)
 tools = TOOLS + [AgentResponse]
 llm_with_tools = llm.bind_tools(tools=tools)
 
-# Graph nodes
+# MEMORY
+memory = MemorySaver()
+
+# CHAINS
+chat_prompt = ChatPromptTemplate.from_messages(
+    [
+        ("system", system_chatbot_template),
+        ("system", "last 6 interaction are:\n{prev_chat}"),
+        ("user", user_chatbot_template)
+    ]
+)
+
+chatbot_branch_chain = chat_prompt | llm | StrOutputParser()
+
+# GRAPH NODES
 def call_chatbot(state: AgentState):
     return {
         "messages": [llm_with_tools.invoke(state["messages"])], 
@@ -44,12 +55,11 @@ def final_response(state: AgentState):
         "governance_score": response.governance_score,
         "profitability_score": response.profitability_score,
         "reasoning": response.reasoning,
-        "affirmation": response.affirmation,
     }
     tool_message = ToolMessage(
-        tool_call_id=tool_call_details["id"],                # must echo back the ID
-        name="final_response",                       # same function name the model invoked
-        content=json.dumps(result_payload),       # role="tool" requires string content
+        tool_call_id=tool_call_details["id"],               
+        name="final_response",                       
+        content=json.dumps(result_payload),       
     )
     return {
         "final_response": response,
@@ -67,7 +77,7 @@ def tools_router(state: AgentState):
     else:
         return "tool_node"
 
-# Graph flow
+# GRAPHS
 graph = StateGraph(AgentState, input_schema=AgentInput, output_schema=AgentOutput)
 
 graph.add_node("tool_node", ToolNode(tools=tools))
@@ -82,11 +92,26 @@ graph.set_entry_point("chatbot")
 app = graph.compile(checkpointer=memory)
 
 # Stream function
-async def journal_stream_chat_and_score(query_inputs: dict):
-    user = query_inputs.get("user")
-    query = query_inputs.get("query")
-    add_user_data(query, "journal", user)
+async def stream_chat_and_score(inputs: dict):
+    # Advising
+    if "prev_chat" not in inputs:
+        raise ValueError("Missing prev_chat in inputs")
+    
+    user = inputs.get("user")
+    query = inputs.get("user_input")
+    curr_turn = inputs.get("curr_turn", 0)
 
+    add_chat_message(user, "user", query, curr_turn+1)
+
+    ai_response = ""
+
+    async for token in chatbot_branch_chain.astream(inputs):
+        ai_response += token
+        yield {"type": "chat_token", "data": token}
+
+    add_chat_message(user, "AI", ai_response, curr_turn+2)
+
+    # Scoring
     config = {"configurable": {
         "thread_id": user
     }}
@@ -94,12 +119,9 @@ async def journal_stream_chat_and_score(query_inputs: dict):
         SystemMessage(content=RESEARCH_PROMPT),
         HumanMessage(content=query)
     ]
-    inputs = {"messages": messages, "tool_call_count": 0}
-    result = await app.ainvoke(inputs, config=config)
-
-    affirmation = result["final_response"].affirmation
-    yield {"type": "chat_token", "data": affirmation}
-
+    scoring_inputs = {"messages": messages, "tool_call_count": 0}
+    result = await app.ainvoke(scoring_inputs, config=config)
+    
     print(f"Environmental Score: {result["final_response"].environmental_score}")
     print(f"Social Score: {result["final_response"].social_score}")
     print(f"Governance Score: {result["final_response"].governance_score}")

@@ -1,7 +1,7 @@
 from langchain_community.document_loaders import TextLoader, PyPDFLoader
 from dotenv import load_dotenv, find_dotenv
 from langchain.text_splitter import RecursiveCharacterTextSplitter
-from ai_agent.vectordb.db_init import general_vectorstore
+from agent.vectordb.db_init import general_vectorstore
 from typing import Tuple, List
 
 load_dotenv(find_dotenv())

@@ -5,10 +5,10 @@ from fastapi.responses import StreamingResponse
 import json
 import os
 
-from ai_agent.chatbot.chatbot import stream_chat_and_score
-from ai_agent.journal.agent import journal_stream_chat_and_score
-from ai_agent.vectordb.db_init import (search_journal_data, get_chat_context, search_general, get_last_n_interactions)
-from ai_agent.vectordb.file_embedder import embed_file_to_vectorstore
+from agent.chatbot.agent import stream_chat_and_score
+from agent.journal.agent import journal_stream_chat_and_score
+from agent.vectordb.db_init import (search_journal_data, get_chat_context, search_general, get_last_n_interactions)
+from agent.vectordb.file_embedder import embed_file_to_vectorstore
 
 app = FastAPI()
 
@@ -17,14 +17,13 @@ async def root():
     return {"message": "hello world"}
 
 @app.get("/chat")
-async def chat(query: str, user: str, prev_score: int):
+async def chat(query: str, user: str):
     journal = search_journal_data(query, user)
     chat = get_chat_context(query, user)
     knowledge = search_general(query)
     prev_chat, curr_turn = get_last_n_interactions(6, user)
 
     inputs = {
-        "prev_score": prev_score,
         "journal": journal,
         "chat": chat,
         "user_input": query,
@@ -37,8 +36,6 @@ async def chat(query: str, user: str, prev_score: int):
         async for item in stream_chat_and_score(inputs):
             if item["type"] == "chat_token":
                 yield f"event: token\ndata: {item['data']}\n\n"
-            elif item["type"] == "score":
-                yield f"event: score\ndata: {json.dumps(item['data'])}\n\n"
         yield "event: end\ndata: [DONE]\n\n"
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
