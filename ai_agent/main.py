@@ -6,6 +6,7 @@ import json
 import os
 
 from ai_agent.chatbot.chatbot import stream_chat_and_score
+from ai_agent.journal.agent import journal_stream_chat_and_score
 from ai_agent.vectordb.db_init import (search_journal_data, get_chat_context, search_general, get_last_n_interactions)
 from ai_agent.vectordb.file_embedder import embed_file_to_vectorstore
 
@@ -42,6 +43,20 @@ async def chat(query: str, user: str, prev_score: int):
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
+@app.get("/journal/chat")
+async def chat(query: str):
+    inputs = {
+        "user": 1,
+        "query": query
+    }
+
+    async def event_generator():
+        async for item in journal_stream_chat_and_score(inputs):
+            if item["type"] == "chat_token":
+                yield f"event: token\ndata: {item['data']}\n\n"
+        yield "event: end\ndata: [DONE]\n\n"
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 @app.post("/add-file/")
 async def embed_file(file: UploadFile = File(...)):

@@ -2,8 +2,6 @@ import json
 
 from dotenv import load_dotenv
 
-from langchain_groq import ChatGroq
-
 from langchain_openai import ChatOpenAI
 from langchain_core.messages import SystemMessage, HumanMessage, ToolMessage
 
@@ -11,24 +9,25 @@ from langgraph.graph import StateGraph, END
 from langgraph.prebuilt import ToolNode
 from langgraph.checkpoint.memory import MemorySaver
 
-from src.templates import RESEARCH_PROMPT
-from src.tools import TOOLS
-from src.classes import AgentResponse, AgentState, AgentInput, AgentOutput
+from fastapi.responses import StreamingResponse
+
+from ai_agent.journal.src.templates import RESEARCH_PROMPT
+from ai_agent.journal.src.tools import TOOLS
+from ai_agent.journal.src.classes import AgentResponse, AgentState, AgentInput, AgentOutput
+
+from ai_agent.vectordb.db_init import add_user_data
 
 load_dotenv()
 
 # Memory
 memory = MemorySaver()
-config = {"configurable": {
-    "thread_id": 1
-}}
 
 # Initialize LLM
 llm = ChatOpenAI(model="gpt-4o-mini")
 tools = TOOLS + [AgentResponse]
 llm_with_tools = llm.bind_tools(tools=tools)
 
-# Graph
+# Graph nodes
 def call_chatbot(state: AgentState):
     return {
         "messages": [llm_with_tools.invoke(state["messages"])], 
@@ -68,6 +67,7 @@ def tools_router(state: AgentState):
     else:
         return "tool_node"
 
+# Graph flow
 graph = StateGraph(AgentState, input_schema=AgentInput, output_schema=AgentOutput)
 
 graph.add_node("tool_node", ToolNode(tools=tools))
@@ -81,32 +81,23 @@ graph.set_entry_point("chatbot")
 
 app = graph.compile(checkpointer=memory)
 
-# Chatbot main
-first_input = True
-while True: 
-    user_input = input("User: ")
+# Stream function
+async def journal_stream_chat_and_score(query_inputs: dict):
+    user = query_inputs.get("user")
+    query = query_inputs.get("query")
+    add_user_data(query, "journal", user)
 
-    if user_input in ["exit", "end"]:
-        break
-    else: 
-        if first_input:
-            messages = [
-                SystemMessage(content=RESEARCH_PROMPT),
-                HumanMessage(content=user_input)
-            ]
-            first_input = False
-        else:
-            messages = [
-                HumanMessage(content=user_input)
-            ]
+    config = {"configurable": {
+        "thread_id": user
+    }}
+    messages = [
+        SystemMessage(content=RESEARCH_PROMPT),
+        HumanMessage(content=query)
+    ]
+    inputs = {"messages": messages, "tool_call_count": 0}
+    result = await app.ainvoke(inputs, config=config)
 
-        result = app.invoke({
-                "messages": messages,
-                "tool_call_count": 0
-            }, config=config
-        )
+    affirmation = result["final_response"].affirmation
+    yield {"type": "chat_token", "data": affirmation}
 
-        # TODO: Update ESG score using a simple program here
-
-        print("AI: " + result["final_response"].affirmation)
-        print("ESG score information: ", result["final_response"].model_dump())
+    print(f"Result {result["final_response"]}")
