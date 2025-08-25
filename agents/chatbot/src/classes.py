@@ -1,7 +1,7 @@
 
 from pydantic import BaseModel, Field
 from langgraph.graph import MessagesState
-from agent.chatbot.src.templates import *
+from agents.chatbot.src.templates import *
 
 class AgentResponse(BaseModel):
     """Formats the final output of the model. Also use this tool when the query is unrelated"""

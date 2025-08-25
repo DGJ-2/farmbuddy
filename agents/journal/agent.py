@@ -11,11 +11,11 @@ from langgraph.checkpoint.memory import MemorySaver
 
 from fastapi.responses import StreamingResponse
 
-from agent.journal.src.templates import RESEARCH_PROMPT
-from agent.journal.src.tools import TOOLS
-from agent.journal.src.classes import AgentResponse, AgentState, AgentInput, AgentOutput
+from agents.journal.src.templates import RESEARCH_PROMPT
+from agents.journal.src.tools import TOOLS
+from agents.journal.src.classes import AgentResponse, AgentState, AgentInput, AgentOutput
 
-from agent.vectordb.db_init import add_user_data
+from agents.vectordb.db_init import add_user_data
 
 load_dotenv()
 

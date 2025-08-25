@@ -12,10 +12,10 @@ from langgraph.graph import StateGraph, END
 from langgraph.prebuilt import ToolNode
 from langgraph.checkpoint.memory import MemorySaver
 
-from agent.chatbot.src.templates import *
-from agent.chatbot.src.tools import TOOLS
-from agent.chatbot.src.classes import AgentResponse, AgentState, AgentInput, AgentOutput
-from agent.vectordb.db_init import add_chat_message
+from agents.chatbot.src.templates import *
+from agents.chatbot.src.tools import TOOLS
+from agents.chatbot.src.classes import AgentResponse, AgentState, AgentInput, AgentOutput
+from agents.vectordb.db_init import add_chat_message
 
 load_dotenv(find_dotenv())
 

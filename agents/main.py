@@ -5,10 +5,10 @@ from fastapi.responses import StreamingResponse
 import json
 import os
 
-from agent.chatbot.agent import stream_chat_and_score
-from agent.journal.agent import journal_stream_chat_and_score
-from agent.vectordb.db_init import (search_journal_data, get_chat_context, search_general, get_last_n_interactions)
-from agent.vectordb.file_embedder import embed_file_to_vectorstore
+from agents.chatbot.agent import stream_chat_and_score
+from agents.journal.agent import journal_stream_chat_and_score
+from agents.vectordb.db_init import (search_journal_data, get_chat_context, search_general, get_last_n_interactions)
+from agents.vectordb.file_embedder import embed_file_to_vectorstore
 
 app = FastAPI()
 
