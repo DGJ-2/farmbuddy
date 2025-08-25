@@ -5,8 +5,6 @@ from dotenv import load_dotenv
 from langchain.agents import tool
 from langchain_tavily import TavilySearch
 
-from src.classes import AgentResponse
-
 load_dotenv()
 
 search_tool = TavilySearch(max_results=3)
