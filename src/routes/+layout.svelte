@@ -41,7 +41,7 @@
 					></div>
 
 					<h2 class="truncate">
-						{username ?? "Jordan Pogi"}
+						{username ?? "Juan Dela Cruz"}
 					</h2>
 				</div>
 
